@@ -88,6 +88,7 @@ def generate_nix_ros_overlay(jobsets, owner):
                     nixpkgs_branch = "nixos-unstable"
                     schedulingshares = 30
                     keepnr = 5
+                    checkinterval = 7*24*60*60
                 if job_type == 'develop':
                     checkinterval = 300
                 if job_type == 'ros1':
