@@ -28,10 +28,15 @@ let
     runtimeInputs = [ badgeScript ];
     text = ''
       for branch in "$@"; do
+          f="nixpkgs-date-$branch.json"
           BRANCH="$branch" \
           REPO_DIR="${cfg.stateDir}/nix-ros-overlay" \
-          OUT="${cfg.stateDir}/www/nixpkgs-date-$branch.json" \
+          OUT="${cfg.stateDir}/$f" \
           nixpkgs-date-badge
+
+          # Publish badges atomically, so readers never see a half-written file.
+          install -m644 "${cfg.stateDir}/$f" "${cfg.outputDir}/$f.tmp"
+          mv -f "${cfg.outputDir}/$f.tmp" "${cfg.outputDir}/$f"
       done
     '';
   };
@@ -53,6 +58,17 @@ in
         Directory holding the nix-ros-overlay checkout. Generated badge JSON
         files are written to the <literal>www</literal> subdirectory, suitable
         for serving by a web server.
+      '';
+    };
+
+    outputDir = lib.mkOption {
+      type = lib.types.path;
+      default = "${cfg.stateDir}/www";
+      defaultText = lib.literalExpression ''"/var/lib/''${stateDirectoryName}/badges"'';
+      description = ''
+        Where the badge JSON files are published. Point a web server at it and
+        reference the files as
+        `https://img.shields.io/endpoint?url=<url of the badge JSON>`.
       '';
     };
 
@@ -90,7 +106,7 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${cfg.stateDir} 0755 ${cfg.user} ${cfg.group} - -"
-      "d ${cfg.stateDir}/www 0755 ${cfg.user} ${cfg.group} - -"
+      "d ${cfg.outputDir} 0755 ${cfg.user} ${cfg.group} - -"
     ];
 
     systemd.services.nixpkgs-date-badge = {
