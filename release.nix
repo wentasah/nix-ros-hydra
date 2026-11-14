@@ -25,6 +25,7 @@ let
   inherit (builtins) mapAttrs attrNames filter listToAttrs readDir;
   cleanupDistro = (_: a: removeAttrs a [
     "boost"
+    "buildEnv"
     "lib"
     "python"
     "python3"
