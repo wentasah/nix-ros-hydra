@@ -99,7 +99,7 @@ def generate_nix_ros_overlay(jobsets, owner):
                 if job_type == 'stable':
                     if distro in ["lyrical", ".top", ".examples"]:
                         branch = "develop"
-                        nixpkgs_branch = "nixos-26.05"
+                        nixpkgs_branch = "nixos-26.11"
                         schedulingshares = 30
                         keepnr = 5
                     else:
@@ -149,7 +149,7 @@ def generate_experiments(jobsets):
     jobsets["lopsided98-develop-stable"] = template(
         "lopsided98",
         "develop",
-        nixpkgs_branch="nixos-26.05",
+        nixpkgs_branch="nixos-26.11",
         system="x86_64-linux",
         distro=None,
         schedulingshares=50,

@@ -299,7 +299,7 @@
       },
       "nixpkgs": {
         "type": "git",
-        "value": "https://github.com/NixOS/nixpkgs nixos-26.05",
+        "value": "https://github.com/NixOS/nixpkgs nixos-26.11",
         "emailresponsible": false
       }
     }
