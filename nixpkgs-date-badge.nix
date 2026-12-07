@@ -1,13 +1,15 @@
 # NixOS module: periodically generate shields.io endpoint badges describing
-# the date of the nixpkgs input pinned by nix-ros-overlay.
+# the dates of flake inputs (nixpkgs, rosdistro) pinned by nix-ros-overlay.
 #
 # Enable with:
 #   imports = [ ./nixpkgs-date-badge.nix ];
 #   services.nixpkgs-date-badge.enable = true;
 #
 # Badge JSON files are written to
-#   <stateDir>/www/nixpkgs-date-<branch>.json
-# for each configured branch (master and develop by default).
+#   <outputDir>/<input>-date-<branch>.json
+# for each configured input (nixpkgs and rosdistro by default) and branch
+# (master and develop by default), e.g. nixpkgs-date-master.json or
+# rosdistro-date-develop.json.
 
 { config, lib, pkgs, ... }:
 
@@ -21,29 +23,43 @@ let
     text = builtins.readFile ./nixpkgs-date-badge.sh;
   };
 
-  # Runner that generates a badge for every requested branch, reusing a single
-  # shared checkout of the overlay.
+  # Runner that generates a badge for every requested input and branch,
+  # reusing a single shared checkout of the overlay, fetched only once.
   runner = pkgs.writeShellApplication {
     name = "nixpkgs-date-badge-all";
     runtimeInputs = [ badgeScript ];
     text = ''
-      for branch in "$@"; do
-          f="nixpkgs-date-$branch.json"
-          BRANCH="$branch" \
-          REPO_DIR="${cfg.stateDir}/nix-ros-overlay" \
-          OUT="${cfg.stateDir}/$f" \
-          nixpkgs-date-badge
+      inputs=(${lib.escapeShellArgs cfg.inputs})
+      branches=(${lib.escapeShellArgs cfg.branches})
+      no_fetch=
+      for branch in "''${branches[@]}"; do
+          for input in "''${inputs[@]}"; do
+              f="$input-date-$branch.json"
+              INPUT="$input" \
+              BRANCH="$branch" \
+              REPO_DIR="${cfg.stateDir}/nix-ros-overlay" \
+              OUT="${cfg.stateDir}/$f" \
+              NO_FETCH="$no_fetch" \
+              nixpkgs-date-badge
+              no_fetch=1
 
-          # Publish badges atomically, so readers never see a half-written file.
-          install -m644 "${cfg.stateDir}/$f" "${cfg.outputDir}/$f.tmp"
-          mv -f "${cfg.outputDir}/$f.tmp" "${cfg.outputDir}/$f"
+              # Publish badges atomically, so readers never see a half-written file.
+              install -m644 "${cfg.stateDir}/$f" "${cfg.outputDir}/$f.tmp"
+              mv -f "${cfg.outputDir}/$f.tmp" "${cfg.outputDir}/$f"
+          done
       done
     '';
   };
 in
 {
   options.services.nixpkgs-date-badge = {
-    enable = lib.mkEnableOption "periodic nix-ros-overlay nixpkgs date badge generation";
+    enable = lib.mkEnableOption "periodic nix-ros-overlay input date badge generation";
+
+    inputs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "nixpkgs" "rosdistro" ];
+      description = "nix-ros-overlay flake inputs (as named in flake.lock) to generate date badges for.";
+    };
 
     branches = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -110,7 +126,7 @@ in
     ];
 
     systemd.services.nixpkgs-date-badge = {
-      description = "Generate nix-ros-overlay nixpkgs date badges";
+      description = "Generate nix-ros-overlay input date badges";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
 
@@ -119,12 +135,12 @@ in
         User = cfg.user;
         Group = cfg.group;
         WorkingDirectory = cfg.stateDir;
-        ExecStart = "${runner}/bin/nixpkgs-date-badge-all ${lib.escapeShellArgs cfg.branches}";
+        ExecStart = "${runner}/bin/nixpkgs-date-badge-all";
       };
     };
 
     systemd.timers.nixpkgs-date-badge = {
-      description = "Regenerate nix-ros-overlay nixpkgs date badges periodically";
+      description = "Regenerate nix-ros-overlay input date badges periodically";
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnCalendar = cfg.interval;
