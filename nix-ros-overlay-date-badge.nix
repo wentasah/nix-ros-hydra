@@ -2,8 +2,8 @@
 # the dates of flake inputs (nixpkgs, rosdistro) pinned by nix-ros-overlay.
 #
 # Enable with:
-#   imports = [ ./nixpkgs-date-badge.nix ];
-#   services.nixpkgs-date-badge.enable = true;
+#   imports = [ ./nix-ros-overlay-date-badge.nix ];
+#   services.nix-ros-overlay-date-badge.enable = true;
 #
 # Badge JSON files are written to
 #   <outputDir>/<input>-date-<branch>.json
@@ -14,19 +14,19 @@
 { config, lib, pkgs, ... }:
 
 let
-  cfg = config.services.nixpkgs-date-badge;
+  cfg = config.services.nix-ros-overlay-date-badge;
 
   # The badge generator itself, wrapped with its runtime dependencies.
   badgeScript = pkgs.writeShellApplication {
-    name = "nixpkgs-date-badge";
+    name = "nix-ros-overlay-date-badge";
     runtimeInputs = with pkgs; [ git jq coreutils ];
-    text = builtins.readFile ./nixpkgs-date-badge.sh;
+    text = builtins.readFile ./nix-ros-overlay-date-badge.sh;
   };
 
   # Runner that generates a badge for every requested input and branch,
   # reusing a single shared checkout of the overlay, fetched only once.
   runner = pkgs.writeShellApplication {
-    name = "nixpkgs-date-badge-all";
+    name = "nix-ros-overlay-date-badge-all";
     runtimeInputs = [ badgeScript ];
     text = ''
       inputs=(${lib.escapeShellArgs cfg.inputs})
@@ -40,7 +40,7 @@ let
               REPO_DIR="${cfg.stateDir}/nix-ros-overlay" \
               OUT="${cfg.stateDir}/$f" \
               NO_FETCH="$no_fetch" \
-              nixpkgs-date-badge
+              nix-ros-overlay-date-badge
               no_fetch=1
 
               # Publish badges atomically, so readers never see a half-written file.
@@ -52,7 +52,7 @@ let
   };
 in
 {
-  options.services.nixpkgs-date-badge = {
+  options.services.nix-ros-overlay-date-badge = {
     enable = lib.mkEnableOption "periodic nix-ros-overlay input date badge generation";
 
     inputs = lib.mkOption {
@@ -69,7 +69,7 @@ in
 
     stateDir = lib.mkOption {
       type = lib.types.path;
-      default = "/var/lib/nixpkgs-date-badge";
+      default = "/var/lib/nix-ros-overlay-date-badge";
       description = ''
         Directory holding the nix-ros-overlay checkout. Generated badge JSON
         files are written to the <literal>www</literal> subdirectory, suitable
@@ -90,13 +90,13 @@ in
 
     user = lib.mkOption {
       type = lib.types.str;
-      default = "nixpkgs-date-badge";
+      default = "nix-ros-overlay-date-badge";
       description = "User account under which the badge generator runs.";
     };
 
     group = lib.mkOption {
       type = lib.types.str;
-      default = "nixpkgs-date-badge";
+      default = "nix-ros-overlay-date-badge";
       description = "Group under which the badge generator runs.";
     };
 
@@ -108,16 +108,16 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    users.users = lib.mkIf (cfg.user == "nixpkgs-date-badge") {
-      nixpkgs-date-badge = {
+    users.users = lib.mkIf (cfg.user == "nix-ros-overlay-date-badge") {
+      nix-ros-overlay-date-badge = {
         isSystemUser = true;
         group = cfg.group;
         home = cfg.stateDir;
       };
     };
 
-    users.groups = lib.mkIf (cfg.group == "nixpkgs-date-badge") {
-      nixpkgs-date-badge = { };
+    users.groups = lib.mkIf (cfg.group == "nix-ros-overlay-date-badge") {
+      nix-ros-overlay-date-badge = { };
     };
 
     systemd.tmpfiles.rules = [
@@ -125,7 +125,7 @@ in
       "d ${cfg.outputDir} 0755 ${cfg.user} ${cfg.group} - -"
     ];
 
-    systemd.services.nixpkgs-date-badge = {
+    systemd.services.nix-ros-overlay-date-badge = {
       description = "Generate nix-ros-overlay input date badges";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
@@ -135,11 +135,11 @@ in
         User = cfg.user;
         Group = cfg.group;
         WorkingDirectory = cfg.stateDir;
-        ExecStart = "${runner}/bin/nixpkgs-date-badge-all";
+        ExecStart = "${runner}/bin/nix-ros-overlay-date-badge-all";
       };
     };
 
-    systemd.timers.nixpkgs-date-badge = {
+    systemd.timers.nix-ros-overlay-date-badge = {
       description = "Regenerate nix-ros-overlay input date badges periodically";
       wantedBy = [ "timers.target" ];
       timerConfig = {
